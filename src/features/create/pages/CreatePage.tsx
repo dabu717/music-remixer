@@ -19,26 +19,29 @@ export function CreatePage({
   const [instrumental, setInstrumental] = useState(false)
   const [duration, setDuration] = useState(30)
   const [isRunning, setIsRunning] = useState(false)
+  const [audioFile, setAudioFile] = useState<File | null>(null)
 
-  const isFormValid = entryMode === 'text' ? caption.trim().length > 0 : caption.trim().length > 0
+  const isFormValid =
+    entryMode === 'text'
+      ? caption.trim().length > 0
+      : caption.trim().length > 0 && audioFile !== null
   const isRunnable = isFormValid && !isBlocked && availabilityState !== 'bootstrapping'
 
   const disabledReason = isBlocked
     ? '运行环境不可用'
-    : !isFormValid
-      ? '请先填写描述'
-      : undefined
+    : entryMode === 'remix' && !audioFile
+      ? '请先上传音频'
+      : !caption.trim()
+        ? '请先填写描述'
+        : undefined
 
   async function handleGenerate() {
     if (!isRunnable || isRunning) return
     setIsRunning(true)
     try {
       const { createGenerationTask } = await import('../create.api')
-      await createGenerationTask(entryMode, caption, `${caption}\n${lyrics}`)
-      // Navigate to results — use placeholder IDs until backend returns real ones
-      const projectId = crypto.randomUUID()
-      const jobId = crypto.randomUUID()
-      navigate(`/results/${projectId}/${jobId}`)
+      const job = await createGenerationTask(entryMode, caption, `${caption}\n${lyrics}`)
+      navigate(`/results/${job.projectId}/${job.jobId}`)
     } catch {
       // Generation failed — stay on page
       setIsRunning(false)
@@ -49,6 +52,23 @@ export function CreatePage({
     <div className="grid grid-cols-[320px_1fr_320px] gap-6">
       <aside className="space-y-4 rounded-2xl border border-white/10 bg-[var(--bg-panel)] p-4">
         <h3 className="font-medium">{entryMode === 'remix' ? '上传音频' : '输入描述'}</h3>
+        {entryMode === 'remix' && (
+          <div>
+            <label htmlFor="audio-upload" className="mb-1 block text-sm text-[var(--fg-secondary)]">
+              源音频文件
+            </label>
+            <input
+              id="audio-upload"
+              type="file"
+              accept="audio/*"
+              onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
+              className="w-full text-sm file:mr-3 file:rounded-lg file:border file:border-white/10 file:bg-[var(--bg-canvas)] file:px-3 file:py-2 file:text-sm file:text-[var(--fg-primary)]"
+            />
+            {audioFile && (
+              <p className="mt-1 text-xs text-[var(--fg-secondary)]">{audioFile.name}</p>
+            )}
+          </div>
+        )}
         <div>
           <label htmlFor="caption" className="mb-1 block text-sm text-[var(--fg-secondary)]">
             歌曲描述

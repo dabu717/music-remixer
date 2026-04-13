@@ -20,12 +20,22 @@ describe('CreatePage', () => {
     expect(screen.getByRole('button', { name: '生成' })).toBeDisabled()
   })
 
-  it('enables generation when the caption is filled', () => {
+  it('enables generation when the caption is filled in text mode', () => {
     renderCreate()
     fireEvent.change(screen.getByLabelText('歌曲描述'), {
       target: { value: '温暖民谣' },
     })
     expect(screen.getByRole('button', { name: '生成' })).toBeEnabled()
+  })
+
+  it('requires audio file in remix mode even with caption', () => {
+    renderCreate({ entryMode: 'remix' })
+    fireEvent.change(screen.getByLabelText('歌曲描述'), {
+      target: { value: '温暖民谣' },
+    })
+    // Still disabled because no audio file uploaded
+    expect(screen.getByRole('button', { name: '生成' })).toBeDisabled()
+    expect(screen.getByLabelText('源音频文件')).toBeInTheDocument()
   })
 
   it('shows a blocked banner and preserves the page when creation is blocked', () => {

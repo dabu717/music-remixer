@@ -22,4 +22,14 @@ describe('AppShell', () => {
 
     expect(screen.queryByText('当前还不能开始创作')).not.toBeInTheDocument()
   })
+
+  it('allows settings page access even when blocked', () => {
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <AppShell availabilityState="blocked" />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByText('当前还不能开始创作')).not.toBeInTheDocument()
+  })
 })
