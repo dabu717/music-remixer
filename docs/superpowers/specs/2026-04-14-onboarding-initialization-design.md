@@ -1,91 +1,92 @@
-# Onboarding Initialization Design
+# 首次初始化向导设计
 
-Date: 2026-04-14
-Product: Local Music Remixer
-Status: Draft for review
+日期：2026-04-14
+产品：Local Music Remixer
+状态：待评审
 
-## Summary
+## 概要
 
-Replace the current blocked bootstrap card with a dedicated first-run onboarding flow. The new flow is a hard gate: users must complete machine detection, installation planning, and initial model download before the main application is unlocked.
+当前应用把首次初始化做成了主界面里的阻断卡片，本质上更像“运行时修复”，而不是“首次安装配置”。本设计将其改为一个独立的首启初始化向导，并在初始化完成前强阻断主界面访问。
 
-The onboarding experience is split into two steps:
+新的初始化向导分为两步：
 
-1. Machine detection
-2. Installation confirmation and download
+1. 机器检测
+2. 安装确认与下载
 
-The system should:
+系统需要做到：
 
-- detect machine capability, with GPU/VRAM as a key recommendation input
-- default to the disk with the most free space
-- automatically create a unified app root directory on that disk
-- allow the user to override the default target directory
-- recommend one of several real model bundles
-- allow the user to switch to a different bundle
-- perform dependency installation and model download inside the onboarding flow
-- persist the final installation layout for later runtime use
+- 自动检测机器能力，并把 GPU / 显存作为推荐的重要依据
+- 默认选择可用空间最大的磁盘
+- 在选中的磁盘下自动创建统一的数据根目录
+- 允许用户改成自定义目录
+- 提供多套真实可下载的模型方案
+- 根据机器能力自动推荐默认方案
+- 在初始化页内完成依赖安装和模型下载
+- 把最终安装布局持久化，供后续运行时使用
 
-The visual system should move toward `shadcn/ui` primitives for cards, progress, radio groups, selects, dialogs, and form layout.
+UI 方向采用 `shadcn/ui` 组件体系作为基础，优先使用 `Card`、`Progress`、`Radio Group`、`Select`、`Dialog`、`Accordion / Collapsible` 等组件来搭建安装器体验。
 
-## Goals
+## 目标
 
-- Make first-run setup feel like a deliberate device installer instead of an error recovery flow.
-- Remove ambiguity about where models, songs, caches, and databases are stored.
-- Recommend an installation plan automatically based on the machine.
-- Support real multi-model bundle selection on day one.
-- Show visible progress during dependency installation and model download.
-- Prevent entry into the main app until onboarding is complete.
+- 把首启体验从“出错后的修复”改成“明确的本地安装器”。
+- 明确告诉用户模型、歌曲资料库、缓存和数据库会写到哪里。
+- 让系统基于机器能力自动给出安装建议，而不是让用户盲选。
+- 第一版就支持真实多模型方案，而不是占位文案。
+- 在依赖安装和模型下载过程中持续展示可见进度。
+- 在初始化完成前不允许进入主界面。
 
-## Non-Goals
+## 非目标
 
-- Full cloud fallback design
-- Post-install model marketplace
-- Fine-grained per-file install customization for normal users
-- Directory migration UX in this phase
-- Multi-user profile support
+- 云端兜底方案设计
+- 模型市场或插件化下载中心
+- 面向普通用户的按单文件级别自定义安装
+- 本阶段内的目录迁移流程
+- 多用户配置隔离
 
-## User Decisions Captured
+## 已确认的产品决策
 
-- Use a dedicated onboarding route instead of the current homepage blocking panel.
-- Split onboarding into two steps:
-  1. machine detection
-  2. installation confirmation
-- Default to the disk with the largest available free space.
-- Automatically create a unified app root directory, but allow the user to choose a different custom directory.
-- Offer real multiple model bundles in the first version.
-- Recommend bundles by machine class, with VRAM as a key signal.
-- Present installation options as bundle cards:
-  `light`, `standard`, `high quality`
-- Lock the app until onboarding is fully completed.
-- Keep the onboarding presentation text-first; no browser companion is needed.
+- 使用独立首启向导路由，不再把初始化主流程放在首页阻断卡里。
+- 初始化分为两步：
+  1. 机器检测
+  2. 安装确认
+- 默认选择剩余空间最大的磁盘。
+- 默认自动创建统一根目录，但用户可以改成自定义目录。
+- 第一版就提供真实多模型下载方案。
+- 模型推荐按机器档位走，显存是核心输入之一。
+- 模型选择 UI 采用方案卡片：
+  `轻量`、`标准`、`高质量`
+- 在方案卡之外提供“高级选项”查看具体模型明细。
+- 初始化未完成前强阻断主界面。
+- 当前阶段使用文字版设计，不引入浏览器视觉伴随。
 
-## Current Problems
+## 当前问题
 
-The existing startup flow is optimized around runtime repair, not first-run setup:
+现有启动流程围绕“运行时修复”构建，不适合作为首次安装体验：
 
-- bootstrapping is shown as a blocking card inside the main shell
-- the settings page is carrying installation detail that belongs in first-run setup
-- the current runtime DTOs do not model install location or selected model bundle
-- model storage currently assumes a single cache path
-- dependency installation and download progress are treated as repair status instead of onboarding state
+- `bootstrapping` 通过主界面里的阻断面板展示
+- 设置页承担了安装细节展示，但它不是首次进入时最自然的位置
+- 当前 runtime DTO 不包含安装目录、模型方案等核心初始化数据
+- 模型存储路径仍然假设为单一固定缓存目录
+- 依赖安装和模型下载进度被抽象成 `repairStatus`，语义偏差很大
 
-This makes the first-run experience feel accidental and hides important decisions from the user.
+这会导致首次体验看起来像“应用出故障了，需要修一下”，而不是“应用正在为这台机器做首次配置”。
 
-## Proposed Information Architecture
+## 信息架构设计
 
-### Route Structure
+### 路由结构
 
-Add a dedicated onboarding route, for example `/onboarding`.
+新增独立初始化路由，例如 `/onboarding`。
 
-Startup entry rule:
+启动时的入口规则：
 
-- if onboarding is incomplete, route to `/onboarding`
-- if onboarding is complete, route normally into the application shell
+- 如果初始化未完成，直接路由到 `/onboarding`
+- 如果初始化已完成，正常进入主应用壳层
 
-The homepage blocking panel remains only as a defensive fallback if runtime state becomes invalid after onboarding.
+现有首页阻断卡只保留为运行时异常兜底，不再承担首次初始化主流程。
 
-### Primary States
+### 主状态机
 
-The onboarding flow should use its own state machine, not the current repair-only state:
+初始化流程需要一套独立状态机，不继续复用现有 repair-only 结构：
 
 - `idle`
 - `detecting`
@@ -95,71 +96,73 @@ The onboarding flow should use its own state machine, not the current repair-onl
 - `completed`
 - `failed`
 
-### Step Structure
+### 两步结构
 
-#### Step 1: Machine Detection
+#### 第 1 步：机器检测
 
-Purpose:
+目的：
 
-- inspect the current machine
-- classify hardware capability
-- select a recommended installation bundle
-- select a recommended disk target
+- 检测当前机器
+- 判定机器档位
+- 生成推荐模型方案
+- 生成默认磁盘选择
 
-Displayed data:
+展示信息：
 
-- chip / CPU summary
-- GPU type
-- usable VRAM or unified-memory-derived estimate
-- system memory
-- available disks and free space
-- recommended machine class
-- recommended model bundle
+- 芯片 / CPU 摘要
+- GPU 类型
+- 可用显存或统一内存换算结果
+- 系统内存
+- 可用磁盘列表及剩余空间
+- 推荐机器档位
+- 推荐模型方案
 
-Primary actions:
+主要操作：
 
-- `Continue`
-- `Re-scan machine`
+- `继续`
+- `重新检测`
 
-This page should be read-only apart from re-scanning. Users do not choose install options yet.
+这一页原则上是只读页。用户在这里主要理解“系统检测到了什么”和“默认会怎么推荐”，而不是开始手动配置。
 
-#### Step 2: Installation Confirmation
+#### 第 2 步：安装确认
 
-Purpose:
+目的：
 
-- confirm install location
-- show default app root directory
-- allow custom directory override
-- show bundle cards and advanced model details
-- launch installation
+- 确认安装位置
+- 展示默认数据根目录
+- 支持改成自定义目录
+- 展示模型方案卡片和高级模型明细
+- 启动安装和下载
 
-Displayed sections:
+展示区域：
 
-- installation destination
-- generated directory structure
-- bundle selection
-- advanced model detail drawer or expandable section
-- estimated size summary
-- final install plan summary
+- 安装位置
+- 自动生成的目录结构
+- 模型方案卡片
+- 高级模型明细展开区
+- 预计空间占用摘要
+- 最终安装计划摘要
 
-Primary actions:
+主要操作：
 
-- `Back`
-- `Start Download and Install`
+- `返回`
+- `开始下载并安装`
 
-## Storage Design
+## 存储设计
 
-### Default Disk Selection
+### 默认磁盘选择
 
-The default storage target is the mounted disk with the largest free space that passes minimum writeability checks.
+默认目标磁盘为当前已挂载、可写、并且剩余空间最大的磁盘。
 
-### Default Directory Layout
+如果某块磁盘虽然空间最大，但不满足基本可写性校验，则跳过并选择下一块满足条件的磁盘。
 
-When a disk is selected, the app automatically generates a root directory:
+### 默认目录结构
+
+用户选中磁盘后，应用自动生成统一根目录：
 
 `Local Music Remixer/`
 
-Suggested subdirectories:
+建议的子目录结构：
 
 - `models/`
 - `library/`
@@ -167,230 +170,230 @@ Suggested subdirectories:
 - `cache/`
 - `logs/`
 
-Example:
+示例：
 
 `/Volumes/ExternalSSD/Local Music Remixer/`
 
-The user can switch from the auto-generated default to a custom directory picker.
+用户可以从默认生成的目录切换到自定义目录。
 
-### Persisted Installation Configuration
+### 持久化的安装配置
 
-Persist a local onboarding/install config containing:
+本地需要持久化一份初始化 / 安装配置，至少包含：
 
-- onboarding completion flag
-- selected disk identifier
-- selected root path
-- derived paths for models, library, db, cache, logs
-- selected bundle id
-- installed bundle ids
-- last hardware inspection payload
-- installation timestamp
+- 初始化是否完成
+- 选中的磁盘标识
+- 最终根目录路径
+- 派生出的 `models`、`library`、`db`、`cache`、`logs` 路径
+- 当前选中的模型方案 ID
+- 已安装的模型方案列表
+- 最近一次机器检测结果
+- 安装完成时间
 
-This config should be stored locally and loaded at startup before routing.
+该配置应在应用启动时优先加载，用于决定是进入初始化页还是进入主界面。
 
-## Model Bundle Design
+## 模型方案设计
 
-### Bundle Presentation
+### 方案展示
 
-Step 2 should present three top-level bundle cards:
+第 2 步以三张顶层方案卡呈现：
 
-- `Light`
-- `Standard`
-- `High Quality`
+- `轻量`
+- `标准`
+- `高质量`
 
-Each card should display:
+每张卡片都需要展示：
 
-- recommended badge if applicable
-- target machine class
-- estimated storage footprint
-- suggested VRAM range
-- expected quality / speed tradeoff
+- 是否为推荐项
+- 目标适配机器档位
+- 预计下载 / 占用空间
+- 建议显存范围
+- 质量与速度的取舍说明
 
-### Advanced Details
+### 高级选项
 
-An advanced section expands below the selected card and shows the actual model components included in that bundle. The simple bundle choice is the primary UX; model-level detail is secondary.
+高级选项默认折叠。展开后展示当前所选方案包含的具体模型组件。
 
-### Recommendation Logic
+主交互是“选方案”，不是“逐个拼模型”。模型级细节只给需要进阶控制的用户看。
 
-Recommendation should use a machine profile with VRAM as a core input:
+### 推荐逻辑
 
-- CPU-only or low-end devices recommend `Light`
-- mid-tier Apple Silicon or moderate VRAM devices recommend `Standard`
-- high-memory / high-VRAM devices recommend `High Quality`
+推荐逻辑按机器档位走，但显存是核心判断条件之一：
 
-For Apple Silicon, unified memory can be mapped into an estimated usable local-generation tier rather than exposed as raw marketing numbers alone.
+- 纯 CPU 或低配机器，推荐 `轻量`
+- 中档 Apple Silicon 或中等显存机器，推荐 `标准`
+- 高内存 / 高显存机器，推荐 `高质量`
 
-The exact thresholds should live in a backend-owned bundle registry so UI, recommendation, and install execution all read from the same source of truth.
+对 Apple Silicon，不只展示原始统一内存，还需要换算成“本地生成可用档位”来解释推荐原因。
 
-## Installation Flow
+具体阈值不应该写死在前端，而应放在后端统一维护的模型方案注册表里。这样 UI 展示、推荐逻辑和真实下载计划才能共享同一份事实来源。
 
-Once the user confirms installation:
+## 安装流程设计
 
-1. create the app root directory and subdirectories
-2. create or sync the Python environment
-3. install inference dependencies
-4. download the selected model bundle
-5. initialize the local database and storage metadata
-6. validate runtime readiness
-7. mark onboarding complete
+用户确认安装后，执行以下步骤：
 
-### Installation Screen
+1. 创建应用根目录和子目录
+2. 创建或同步 Python 环境
+3. 安装推理依赖
+4. 下载所选模型方案
+5. 初始化本地数据库和元数据
+6. 校验运行时可用性
+7. 标记初始化完成
 
-Do not navigate away from onboarding. The second step transitions into an installation mode with:
+### 安装中页面
 
-- one total progress bar
-- a current stage label
-- stage list cards
-- per-stage status icons
-- model download progress details
+不离开初始化向导，第 2 步直接切换为安装中状态。
 
-Recommended stage list:
+页面结构建议包含：
 
-- create app directories
-- create Python environment
-- install inference dependencies
-- download model bundle
-- initialize local database
-- validate installation
+- 一个总进度条
+- 当前阶段标题
+- 阶段列表卡片
+- 每个阶段的状态图标
+- 模型下载的额外进度信息
 
-### Progress Expectations
+推荐阶段列表：
 
-Visible progress is required.
+- 创建应用目录
+- 创建 Python 环境
+- 安装推理依赖
+- 下载模型方案
+- 初始化本地数据库
+- 校验安装结果
 
-At minimum:
+### 进度展示要求
 
-- total percentage
-- current stage
-- current message
-- model download file-level progress or component-level progress
+进度必须可见。
 
-If byte-level progress is not available everywhere, the UX must still expose stable stage progress and file-count progress.
+至少包含：
 
-## Error Handling and Recovery
+- 总百分比
+- 当前阶段
+- 当前说明文案
+- 模型下载的文件级进度或组件级进度
 
-Errors should be stage-specific and resumable.
+如果某些阶段拿不到精确字节级进度，也必须保证有稳定的阶段进度和文件数量级反馈，不能给用户“没有反应”的感觉。
 
-Examples:
+## 错误处理与恢复策略
 
-- directory creation failure stays on install configuration and highlights path/permission issues
-- insufficient space blocks install start and asks the user to choose another disk
-- Python environment creation failure stops at that stage with retry
-- dependency install failure stops at that stage with retry
-- model download failure resumes from the download stage where possible
+错误必须绑定到具体阶段，并尽量支持从失败点恢复。
 
-Do not reset the entire onboarding flow unless the user changes the install root or selected bundle in a way that invalidates the plan.
+示例：
 
-If the app closes during installation, the next launch should return to onboarding and restore:
+- 目录创建失败：停留在安装确认页，并高亮权限或路径问题
+- 空间不足：在开始安装前拦截，并要求用户更换磁盘或目录
+- Python 环境创建失败：停在该阶段并允许重试
+- 推理依赖安装失败：停在该阶段并允许重试
+- 模型下载失败：优先支持从下载阶段恢复
 
-- completed stages
-- chosen directory
-- chosen bundle
-- most recent machine inspection snapshot
+除非用户主动修改了安装根目录或模型方案，使原有安装计划失效，否则不要把整套初始化流程清零重来。
 
-## UI Direction
+如果应用在安装中途关闭，下次启动应返回初始化页，并恢复：
 
-Use `shadcn/ui` as the component foundation for the new onboarding flow.
+- 已完成阶段
+- 已选目录
+- 已选模型方案
+- 最近一次机器检测结果
 
-Relevant primitives:
+## UI 方向
 
-- Card
-- Progress
-- Radio Group
-- Select
-- Dialog
-- Collapsible or Accordion
-- Form controls
+初始化页整体应呈现“本地安装器”体验，而不是“故障修复中心”。
 
-The onboarding page should feel like a local installer:
+设计原则：
 
-- strong hierarchy
-- explicit system feedback
-- concise recommendation language
-- zero ambiguity about storage consequences
+- 层级明确
+- 系统反馈清晰
+- 推荐理由简短直接
+- 对存储影响零歧义
 
-The current blocked panel and settings repair card should not remain the primary initialization surface.
+建议优先使用 `shadcn/ui` 的这些基础组件：
 
-## Backend Architecture
+- `Card`
+- `Progress`
+- `Radio Group`
+- `Select`
+- `Dialog`
+- `Accordion` 或 `Collapsible`
+- 表单类输入组件
 
-### Rust Responsibilities
+现有首页阻断卡和设置页修复卡在新设计落地后，不再作为初始化主界面。
 
-Rust should own:
+## 后端架构分工
 
-- machine inspection
-- disk enumeration and free-space ranking
-- installation plan generation
-- onboarding state machine
-- persisted install configuration
-- startup route gating
-- installation stage aggregation
+### Rust 负责
 
-### Python Responsibilities
+- 机器检测
+- 磁盘枚举与空间排序
+- 安装计划生成
+- 初始化状态机
+- 安装配置持久化
+- 启动阶段的路由门禁
+- 安装阶段进度汇总
 
-Python should own:
+### Python 负责
 
-- environment bootstrap internals
-- model download execution
-- model-layout validation
-- inference worker process after onboarding completes
+- 环境 bootstrap 细节
+- 模型下载执行
+- 模型目录校验
+- 初始化完成后的推理 worker
 
-Rust should orchestrate onboarding. Python should execute install and inference subtasks.
+Rust 负责 orchestration，Python 负责安装和推理执行细节。
 
-## Data Contracts
+## 数据契约建议
 
-Introduce dedicated onboarding contracts instead of overloading runtime repair DTOs.
+不要继续把初始化流程硬塞进现有 runtime repair DTO。
 
-Suggested DTO groups:
+建议单独引入 onboarding 相关契约，至少包含：
 
-- machine inspection summary
-- disk candidate list
-- model bundle registry
-- installation plan
-- onboarding progress state
-- persisted install configuration
+- 机器检测摘要
+- 磁盘候选列表
+- 模型方案注册表
+- 安装计划
+- 初始化进度状态
+- 持久化安装配置
 
-This keeps onboarding separate from steady-state runtime health.
+这样可以把“首次安装”与“常规运行时健康检查”彻底分离。
 
-## Testing Strategy
+## 测试方案
 
-### Frontend
+### 前端
 
-- onboarding route gating
-- step 1 machine summary rendering
-- step 2 disk selection and custom directory override
-- bundle recommendation and manual switching
-- installation progress rendering
-- stage-specific error rendering
+- 初始化路由门禁
+- 第 1 步机器摘要渲染
+- 第 2 步磁盘切换与自定义目录覆盖
+- 模型推荐与手动切换
+- 安装进度渲染
+- 阶段级错误渲染
 
 ### Rust
 
-- machine classification rules
-- disk ranking and default selection
-- installation plan generation
-- onboarding state transitions
-- completion gate persistence
+- 机器分类规则
+- 磁盘排序与默认选择
+- 安装计划生成
+- 初始化状态流转
+- 完成态持久化
 
 ### Python
 
-- bundle download plan resolution
-- stage event emission
-- model directory validation
-- resumable download behavior
+- 模型方案下载计划解析
+- 阶段事件输出
+- 模型目录结构校验
+- 断点恢复行为
 
-### End-to-End
+### 端到端
 
-Smoke flow:
+首启 smoke 流程：
 
-1. launch app in uninitialized state
-2. route to onboarding
-3. finish machine detection
-4. confirm installation plan
-5. observe installation progress
-6. finish onboarding
-7. enter main application
+1. 应用以未初始化状态启动
+2. 路由进入 `/onboarding`
+3. 完成机器检测
+4. 确认安装计划
+5. 看到安装进度
+6. 安装完成
+7. 进入主应用
 
-## Open Implementation Notes
+## 实施备注
 
-- The existing runtime repair flow should be reduced to a fallback support path after onboarding exists.
-- The current model path helper should evolve from a single fixed cache location to a persisted install-root-based layout.
-- Existing startup logic should gate shell access on onboarding completion before runtime refresh begins.
-- Bundle metadata should come from one backend-owned registry to avoid UI/backend drift.
+- 现有 runtime repair 流程在新初始化向导上线后，应降级成初始化之后的兜底支持路径。
+- 当前单一模型路径工具需要改造成基于持久化安装根目录的路径派生体系。
+- 启动阶段应优先判断初始化是否完成，再决定是否进入主壳层并刷新 runtime。
+- 模型方案元数据必须由后端统一维护，避免 UI 展示与真实下载内容漂移。
