@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { selectCreationAvailabilityState } from './runtime.selectors'
 import type { CreationAvailabilityState, RuntimeSummary } from './runtime.types'
+import { fetchRuntimeSummary } from './runtime.api'
 
 type RuntimeStore = {
   summary: RuntimeSummary | null
@@ -22,12 +23,19 @@ export function createRuntimeStore(fetcher: () => Promise<RuntimeSummary>) {
   }))
 }
 
-// Default store with a stub fetcher for dev/test; in production, wire to fetchRuntimeSummary
 export const useRuntimeStore = create<RuntimeStore>((set) => ({
   summary: null,
-  availabilityState: 'ready_local',
+  availabilityState: 'bootstrapping',
   refresh: async () => {
-    // Will be wired to Tauri command in production
-    set({ availabilityState: 'ready_local' })
+    try {
+      const summary = await fetchRuntimeSummary()
+      set({
+        summary,
+        availabilityState: selectCreationAvailabilityState(summary),
+      })
+    } catch {
+      // Outside Tauri context (dev/test) — fall back to ready_local
+      set({ availabilityState: 'ready_local' })
+    }
   },
 }))
