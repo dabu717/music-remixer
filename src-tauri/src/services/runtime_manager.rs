@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use super::worker_process::{check_python_available, check_uv_available};
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeSummary {
@@ -9,6 +11,8 @@ pub struct RuntimeSummary {
     pub has_disk_capacity: bool,
     pub device_eligible: bool,
     pub cloud_fallback_available: bool,
+    pub has_python: bool,
+    pub has_uv: bool,
 }
 
 pub fn derive_runtime_summary(
@@ -18,6 +22,9 @@ pub fn derive_runtime_summary(
     device_eligible: bool,
     cloud_fallback_available: bool,
 ) -> RuntimeSummary {
+    let has_python = check_python_available();
+    let has_uv = check_uv_available();
+
     let runtime_status = if !has_audio_deps || !has_disk_capacity {
         "error"
     } else if !has_default_model {
@@ -35,5 +42,7 @@ pub fn derive_runtime_summary(
         has_disk_capacity,
         device_eligible,
         cloud_fallback_available,
+        has_python,
+        has_uv,
     }
 }

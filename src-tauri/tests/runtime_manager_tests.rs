@@ -25,3 +25,11 @@ fn returns_ready_to_download_when_model_is_missing() {
     let summary = derive_runtime_summary(false, true, true, true, false);
     assert_eq!(summary.runtime_status, "ready_to_download");
 }
+
+#[test]
+fn includes_python_and_uv_detection() {
+    let summary = derive_runtime_summary(true, true, true, true, false);
+    // These are runtime-detected, just verify the fields exist
+    let _ = summary.has_python;
+    let _ = summary.has_uv;
+}

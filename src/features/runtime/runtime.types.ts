@@ -22,4 +22,6 @@ export type RuntimeSummary = {
   hasDiskCapacity: boolean
   deviceEligible: boolean
   cloudFallbackAvailable: boolean
+  hasPython: boolean
+  hasUv: boolean
 }
