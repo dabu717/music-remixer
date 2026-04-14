@@ -54,4 +54,21 @@ describe('CreatePage', () => {
     fireEvent.click(screen.getByLabelText('纯音乐（无人声）'))
     expect(screen.queryByLabelText('歌词（可选）')).not.toBeInTheDocument()
   })
+
+  it('renders the full PRD workbench sections', () => {
+    renderCreate()
+
+    expect(screen.getByText('创作模式')).toBeInTheDocument()
+    expect(screen.getByText('风格模板')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '梦幻流行' })).toBeInTheDocument()
+    expect(screen.getByLabelText('一句话说明')).toBeInTheDocument()
+    expect(screen.getByText('当前创作摘要')).toBeInTheDocument()
+    expect(screen.getByText('输出模式')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '预览版' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '完整版' })).toBeInTheDocument()
+    expect(screen.getByText('质量档位')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '极速' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '高质量' })).toBeInTheDocument()
+    expect(screen.getByText('本次会话结果')).toBeInTheDocument()
+  })
 })

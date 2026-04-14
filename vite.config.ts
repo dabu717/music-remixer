@@ -26,8 +26,8 @@ export default defineConfig(async () => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. tell Vite to ignore watching backend and Python runtime artifacts
+      ignored: ["**/src-tauri/**", "**/python/ace_worker/.venv/**", "**/python/ace_worker/.pytest_cache/**"],
     },
   },
 }));

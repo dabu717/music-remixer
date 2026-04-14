@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     style_template TEXT NOT NULL,
     intent_text TEXT,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'completed', 'failed', 'cancelled')),
+    error_message TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     completed_at TEXT
 );

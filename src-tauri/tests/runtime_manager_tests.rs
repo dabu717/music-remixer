@@ -1,35 +1,92 @@
-use local_music_remixer::services::runtime_manager::derive_runtime_summary;
+use local_music_remixer::services::runtime_manager::{
+    build_runtime_summary, RuntimeInspection, RuntimeRepairStatus,
+};
+
+fn inspection() -> RuntimeInspection {
+    RuntimeInspection {
+        has_default_model: true,
+        has_audio_deps: true,
+        has_disk_capacity: true,
+        device_eligible: true,
+        cloud_fallback_available: false,
+        has_python: true,
+        has_uv: true,
+    }
+}
 
 #[test]
-fn returns_error_status_when_audio_dependencies_are_missing() {
-    let summary = derive_runtime_summary(false, false, true, true, false);
+fn returns_error_status_when_python_runtime_is_missing() {
+    let summary = build_runtime_summary(
+        RuntimeInspection {
+            has_python: false,
+            ..inspection()
+        },
+        None,
+    );
+
     assert_eq!(summary.runtime_status, "error");
+    assert!(!summary.has_python);
+}
+
+#[test]
+fn returns_ready_to_download_when_runtime_can_self_heal() {
+    let summary = build_runtime_summary(
+        RuntimeInspection {
+            has_default_model: false,
+            has_audio_deps: false,
+            ..inspection()
+        },
+        None,
+    );
+
+    assert_eq!(summary.runtime_status, "ready_to_download");
+    assert!(!summary.has_default_model);
     assert!(!summary.has_audio_deps);
 }
 
 #[test]
-fn returns_degraded_status_when_device_is_weak_but_cloud_fallback_exists() {
-    let summary = derive_runtime_summary(true, true, true, false, true);
-    assert_eq!(summary.runtime_status, "degraded");
-    assert!(summary.cloud_fallback_available);
+fn returns_installing_when_runtime_repair_is_running() {
+    let summary = build_runtime_summary(
+        RuntimeInspection {
+            has_default_model: false,
+            has_audio_deps: false,
+            ..inspection()
+        },
+        Some(&RuntimeRepairStatus {
+            status: "running".to_string(),
+            progress_percent: 22,
+            step: "创建 Python 环境".to_string(),
+            message: "正在同步 worker 虚拟环境。".to_string(),
+            error_message: None,
+        }),
+    );
+
+    assert_eq!(summary.runtime_status, "installing");
 }
 
 #[test]
-fn returns_ready_when_all_conditions_are_met() {
-    let summary = derive_runtime_summary(true, true, true, true, false);
-    assert_eq!(summary.runtime_status, "ready");
-}
+fn returns_downloading_when_model_download_is_in_progress() {
+    let summary = build_runtime_summary(
+        RuntimeInspection {
+            has_default_model: false,
+            ..inspection()
+        },
+        Some(&RuntimeRepairStatus {
+            status: "running".to_string(),
+            progress_percent: 78,
+            step: "下载默认模型".to_string(),
+            message: "正在同步 Hugging Face 模型文件。".to_string(),
+            error_message: None,
+        }),
+    );
 
-#[test]
-fn returns_ready_to_download_when_model_is_missing() {
-    let summary = derive_runtime_summary(false, true, true, true, false);
-    assert_eq!(summary.runtime_status, "ready_to_download");
+    assert_eq!(summary.runtime_status, "downloading");
 }
 
 #[test]
 fn includes_python_and_uv_detection() {
-    let summary = derive_runtime_summary(true, true, true, true, false);
-    // These are runtime-detected, just verify the fields exist
-    let _ = summary.has_python;
-    let _ = summary.has_uv;
+    let summary = build_runtime_summary(inspection(), None);
+
+    assert!(summary.has_python);
+    assert!(summary.has_uv);
 }

@@ -1,43 +1,59 @@
-from ace_worker.worker import build_health_payload, app
 from fastapi.testclient import TestClient
+
+from ace_worker.bootstrap import download_selected_bundle, install_acestep_package
+from ace_worker.bundles import resolve_bundle
+from ace_worker.worker import app, build_health_payload
 
 client = TestClient(app)
 
 
-def test_build_health_payload_degraded():
-    payload = build_health_payload(
-        has_audio_deps=False, has_torch=True, has_acestep=False, has_default_model=False
-    )
-    assert payload["has_audio_deps"] is False
-    assert payload["status"] == "error"  # missing audio deps = error
+def test_build_health_payload_reports_ready_when_model_layout_exists(tmp_path):
+    bundle = resolve_bundle("standard")
+    plan = bundle.build_download_plan(tmp_path)
+    plan.config_target.mkdir(parents=True)
+    plan.lm_target.mkdir(parents=True)
 
-
-def test_build_health_payload_ready():
     payload = build_health_payload(
-        has_audio_deps=True, has_torch=True, has_acestep=True, has_default_model=True
+        model_dir=tmp_path,
+        has_torch=True,
+        has_acestep=True,
     )
-    assert payload["has_audio_deps"] is True
+
+    assert payload["has_default_model"] is True
     assert payload["status"] == "ready"
 
 
-def test_build_health_payload_degraded_no_model():
-    payload = build_health_payload(
-        has_audio_deps=True, has_torch=True, has_acestep=True, has_default_model=False
+def test_download_selected_bundle_reports_progress(monkeypatch, tmp_path):
+    events = []
+
+    def fake_snapshot_download(repo_id, **kwargs):
+        kwargs["local_dir"].mkdir(parents=True, exist_ok=True)
+        progress = kwargs["tqdm_class"](total=2)
+        progress.update(1)
+        progress.update(1)
+        progress.close()
+        return str(kwargs["local_dir"])
+
+    monkeypatch.setattr("ace_worker.bootstrap.snapshot_download", fake_snapshot_download)
+
+    download_selected_bundle(
+        "standard",
+        tmp_path,
+        emit=events.append,
+        download_source="huggingface",
     )
-    assert payload["status"] == "degraded"
+
+    assert events[-1]["status"] == "succeeded"
+    assert events[-1]["progress_percent"] == 100
+    assert any(event["progress_percent"] >= 70 for event in events)
 
 
-def test_health_endpoint():
-    response = client.get("/health")
-    assert response.status_code == 200
-    data = response.json()
-    assert "status" in data
-    assert "has_audio_deps" in data
-    assert "has_torch" in data
+def test_generate_returns_a_graceful_error_when_pipeline_cannot_load(monkeypatch):
+    def fail_pipeline():
+        raise RuntimeError("ACE-Step pipeline is not installed")
 
+    monkeypatch.setattr("ace_worker.worker.load_pipeline", fail_pipeline)
 
-def test_generate_without_acestep():
-    """Generation should fail gracefully when ACE-Step is not installed."""
     response = client.post(
         "/generate",
         json={
@@ -47,8 +63,35 @@ def test_generate_without_acestep():
             "batch_size": 1,
         },
     )
+
     assert response.status_code == 200
-    data = response.json()
-    # Will fail because ACE-Step isn't installed in test env
-    assert data["success"] is False
-    assert data["error"] is not None
+    assert response.json() == {
+        "success": False,
+        "audios": [],
+        "error": "ACE-Step pipeline is not installed",
+    }
+
+
+def test_install_acestep_package_uses_uv_pip_with_current_python(monkeypatch):
+    captured = {}
+    events = []
+
+    def fake_popen(cmd, **kwargs):
+        captured["cmd"] = cmd
+
+        class FakeProcess:
+            stdout = iter(["Installing ACE-Step\n"])
+
+            def wait(self):
+                return 0
+
+        return FakeProcess()
+
+    monkeypatch.setattr("ace_worker.bootstrap.subprocess.Popen", fake_popen)
+
+    install_acestep_package("/tmp/fake-python", emit=events.append)
+
+    assert captured["cmd"][:4] == ["uv", "pip", "install", "--python"]
+    assert captured["cmd"][4] == "/tmp/fake-python"
+    assert captured["cmd"][-1] == "git+https://github.com/ace-step/ACE-Step.git"
+    assert events[-1]["step"] == "安装 ACE-Step 依赖"

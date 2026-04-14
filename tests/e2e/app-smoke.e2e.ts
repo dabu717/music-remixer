@@ -1,6 +1,6 @@
 describe('app smoke', () => {
-  it('shows the home page title after startup', async () => {
+  it('forces first-run users through onboarding before entering the shell', async () => {
     await browser.url('/')
-    await expect($('body')).toHaveText(expect.stringContaining('Local Music Remixer'))
+    await expect($('aria/正在分析这台机器')).toBeDisplayed()
   })
 })

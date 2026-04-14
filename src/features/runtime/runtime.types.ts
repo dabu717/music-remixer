@@ -25,3 +25,11 @@ export type RuntimeSummary = {
   hasPython: boolean
   hasUv: boolean
 }
+
+export type RuntimeRepairStatus = {
+  status: 'idle' | 'running' | 'succeeded' | 'failed'
+  progressPercent: number
+  step: string
+  message: string
+  errorMessage: string | null
+}

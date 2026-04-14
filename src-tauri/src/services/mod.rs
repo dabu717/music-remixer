@@ -1,4 +1,9 @@
+pub mod install_runner;
+pub mod model_bundle_registry;
 pub mod model_manager;
+pub mod onboarding_manager;
+pub mod project_store;
 pub mod runtime_manager;
+pub mod system_inspector;
 pub mod task_orchestrator;
 pub mod worker_process;

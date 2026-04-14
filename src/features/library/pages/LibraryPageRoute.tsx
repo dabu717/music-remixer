@@ -1,24 +1,17 @@
 import { useEffect, useState } from 'react'
+import { listProjects } from '../library.api'
+import type { LibraryItem } from '../library.types'
 import { LibraryPage } from './LibraryPage'
 
 export function LibraryPageRoute() {
-  const [items, setItems] = useState<
-    Array<{ id: string; type: 'project' | 'result'; title: string }>
-  >([])
+  const [items, setItems] = useState<LibraryItem[]>([])
 
   useEffect(() => {
     let cancelled = false
-    import('../../library/library.api')
-      .then((api) => api.listProjects())
+    listProjects()
       .then((data) => {
         if (!cancelled) {
-          setItems(
-            data.map((d) => ({
-              id: d.id,
-              type: (d.type as 'project' | 'result') || 'project',
-              title: d.title,
-            })),
-          )
+          setItems(data)
         }
       })
       .catch(() => {
